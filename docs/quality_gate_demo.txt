@@ -1,0 +1,263 @@
+Демонстрация Quality Gate (pre-commit хук), 2026-12-10, Windows 11, Git for Windows, Python 3.14.
+Все выводы ниже — настоящий вывод команд, ничего не сокращено.
+
+=== 1. Установка хука ===
+$ python scripts/install_hooks.py
+pre-commit hook installed: C:\AIJob_Hunter\study_itstep\Рефакторинг_Экзамен\hotel-booking-refactoring\.git\hooks\pre-commit
+
+=== 2. Чистый коммит проходит через хук ===
+$ git commit -m "chore: add pre-commit hook installer for ruff and pytest"
+pre-commit: python -m ruff check .
+All checks passed!
+pre-commit: python -m ruff format --check .
+28 files already formatted
+pre-commit: python -m pytest -q
+........................................................................ [ 48%]
+........................................................................ [ 96%]
+.....                                                                    [100%]
+149 passed in 22.20s
+pre-commit: all checks passed
+[4-ruff-types-pre-commit a0c6af9] chore: add pre-commit hook installer for ruff and pytest
+ 3 files changed, 96 insertions(+)
+ create mode 100644 scripts/__init__.py
+ create mode 100644 scripts/install_hooks.py
+ create mode 100644 tests/unit/test_install_hooks.py
+exit code: 0
+
+=== 3. Грязный коммит: неиспользуемый импорт -> блокирует ruff check ===
+$ git log --oneline -1
+a0c6af9 chore: add pre-commit hook installer for ruff and pytest
+
+$ (добавляю в начало hotel_booking/pricing.py строку "import os")
+$ git diff
+diff --git a/hotel_booking/pricing.py b/hotel_booking/pricing.py
+index 3add856..2d85816 100644
+--- a/hotel_booking/pricing.py
++++ b/hotel_booking/pricing.py
+@@ -1,3 +1,4 @@
++import os
+ from collections.abc import Callable, Iterator
+ from dataclasses import dataclass
+ from datetime import date, timedelta
+$ git add hotel_booking/pricing.py
+$ git commit -m "feat: dirty change"
+pre-commit: python -m ruff check .
+F401 [*] `os` imported but unused
+ --> hotel_booking\pricing.py:1:8
+  |
+1 | import os
+  |        ^^
+2 | from collections.abc import Callable, Iterator
+3 | from dataclasses import dataclass
+  |
+help: Remove unused import: `os`
+
+Found 1 error.
+[*] 1 fixable with the `--fix` option.
+pre-commit: FAILED: python -m ruff check .
+pre-commit: commit blocked, fix the problems and try again
+exit code: 1
+$ git log --oneline -1
+a0c6af9 chore: add pre-commit hook installer for ruff and pytest
+$ git restore --staged --worktree hotel_booking/pricing.py
+$ git status --short
+
+=== 4. Грязный коммит: плохое форматирование -> блокирует ruff format --check ===
+$ (в hotel_booking/constants.py пишу "MAX_NIGHTS=30" без пробелов вокруг "=")
+$ git diff
+diff --git a/hotel_booking/constants.py b/hotel_booking/constants.py
+index 959c2c0..c57a1e7 100644
+--- a/hotel_booking/constants.py
++++ b/hotel_booking/constants.py
+@@ -70,7 +70,7 @@ BREAKFAST_PRICE_PER_NIGHT = 3_500
+ 
+ GUEST_NAME_MIN_LENGTH = 2
+ GUEST_NAME_MAX_LENGTH = 60
+-MAX_NIGHTS = 30
++MAX_NIGHTS=30
+ DATE_FORMAT = "%Y-%m-%d"
+ CHECKED_VALUES = frozenset({"on", "1", "true"})
+ 
+$ git add hotel_booking/constants.py
+$ git commit -m "style: dirty formatting"
+pre-commit: python -m ruff check .
+All checks passed!
+pre-commit: python -m ruff format --check .
+Would reformat: hotel_booking\constants.py
+1 file would be reformatted, 27 files already formatted
+pre-commit: FAILED: python -m ruff format --check .
+pre-commit: commit blocked, fix the problems and try again
+exit code: 1
+$ git log --oneline -1
+a0c6af9 chore: add pre-commit hook installer for ruff and pytest
+$ git restore --staged --worktree hotel_booking/constants.py
+$ git status --short
+
+=== 5. Грязный коммит: сломанная граница скидки (>= заменено на >) -> блокирует pytest ===
+$ (в hotel_booking/pricing.py ломаю правило скидки: "if nights >= min_nights" меняю на "if nights > min_nights")
+$ git diff
+diff --git a/hotel_booking/pricing.py b/hotel_booking/pricing.py
+index 3add856..cfaac69 100644
+--- a/hotel_booking/pricing.py
++++ b/hotel_booking/pricing.py
+@@ -92,7 +92,7 @@ def night_price(room: RoomType, night: date) -> int:
+ 
+ def long_stay_discount(nights: int) -> float:
+     for min_nights, rate in LONG_STAY_DISCOUNTS:
+-        if nights >= min_nights:
++        if nights > min_nights:
+             return rate
+     return 0.0
+ 
+$ git add hotel_booking/pricing.py
+$ git commit -m "fix: dirty logic change"
+pre-commit: python -m ruff check .
+All checks passed!
+pre-commit: python -m ruff format --check .
+28 files already formatted
+pre-commit: python -m pytest -q
+........................F.F..........F...............................F.F [ 48%]
+..............F......................................................... [ 96%]
+.....                                                                    [100%]
+================================== FAILURES ===================================
+________________ test_quote_matches_v1[seven-nights-discount] _________________
+
+quote_server = LiveServer(port=55059, data_file=WindowsPath('C:/Users/pavel/AppData/Local/Temp/pytest-of-pavel/pytest-1932/quotes0/bookings.json'), process=<Popen: returncode: None args: ['C:\\Python314\\python.exe', '-m', 'hotel_bo...>)
+form = {'check_in': '2027-03-01', 'check_out': '2027-03-08', 'room': 'family'}
+expected = {'breakfast_total': 0, 'nights': 7, 'room_total': 183960, 'total': 183960}
+
+    @pytest.mark.parametrize(("form", "expected"), QUOTE_CASES)
+    def test_quote_matches_v1(
+        quote_server: LiveServer, form: dict[str, str], expected: dict[str, int]
+    ) -> None:
+        response = quote_server.quote({"guest": GUEST, **form})
+    
+        assert response.status == 200
+>       assert response.json() == expected
+E       AssertionError: assert {'breakfast_t...otal': 204400} == {'breakfast_t...otal': 183960}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'room_total': 204400} != {'room_total': 183960}
+E         {'total': 204400} != {'total': 183960}
+E         Use -v to get more diff
+
+tests\test_characterization_quote.py:218: AssertionError
+_______________ test_quote_matches_v1[fourteen-nights-discount] _______________
+
+quote_server = LiveServer(port=55059, data_file=WindowsPath('C:/Users/pavel/AppData/Local/Temp/pytest-of-pavel/pytest-1932/quotes0/bookings.json'), process=<Popen: returncode: None args: ['C:\\Python314\\python.exe', '-m', 'hotel_bo...>)
+form = {'check_in': '2027-03-01', 'check_out': '2027-03-15', 'room': 'standard'}
+expected = {'breakfast_total': 0, 'nights': 14, 'room_total': 186150, 'total': 186150}
+
+    @pytest.mark.parametrize(("form", "expected"), QUOTE_CASES)
+    def test_quote_matches_v1(
+        quote_server: LiveServer, form: dict[str, str], expected: dict[str, int]
+    ) -> None:
+        response = quote_server.quote({"guest": GUEST, **form})
+    
+        assert response.status == 200
+>       assert response.json() == expected
+E       AssertionError: assert {'breakfast_t...otal': 197100} == {'breakfast_t...otal': 186150}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'room_total': 197100} != {'room_total': 186150}
+E         {'total': 197100} != {'total': 186150}
+E         Use -v to get more diff
+
+tests\test_characterization_quote.py:218: AssertionError
+_________________ test_quote_matches_v1[everything-together] __________________
+
+quote_server = LiveServer(port=55059, data_file=WindowsPath('C:/Users/pavel/AppData/Local/Temp/pytest-of-pavel/pytest-1932/quotes0/bookings.json'), process=<Popen: returncode: None args: ['C:\\Python314\\python.exe', '-m', 'hotel_bo...>)
+form = {'breakfast': 'on', 'check_in': '2027-07-01', 'check_out': '2027-07-15', 'loyalty': 'platinum', ...}
+expected = {'breakfast_total': 49000, 'nights': 14, 'room_total': 542936, 'total': 452831}
+
+    @pytest.mark.parametrize(("form", "expected"), QUOTE_CASES)
+    def test_quote_matches_v1(
+        quote_server: LiveServer, form: dict[str, str], expected: dict[str, int]
+    ) -> None:
+        response = quote_server.quote({"guest": GUEST, **form})
+    
+        assert response.status == 200
+>       assert response.json() == expected
+E       AssertionError: assert {'breakfast_t...otal': 477263} == {'breakfast_t...otal': 452831}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'room_total': 574873} != {'room_total': 542936}
+E         {'total': 477263} != {'total': 452831}
+E         Use -v to get more diff
+
+tests\test_characterization_quote.py:218: AssertionError
+__________________ test_long_stay_discount_boundaries[7-0.1] __________________
+
+nights = 7, expected = 0.1
+
+    @pytest.mark.parametrize(
+        ("nights", "expected"),
+        [(1, 0.0), (6, 0.0), (7, 0.10), (13, 0.10), (14, 0.15), (30, 0.15)],
+    )
+    def test_long_stay_discount_boundaries(nights: int, expected: float) -> None:
+>       assert long_stay_discount(nights) == expected
+E       assert 0.0 == 0.1
+E        +  where 0.0 = long_stay_discount(7)
+
+tests\unit\test_pricing.py:63: AssertionError
+_________________ test_long_stay_discount_boundaries[14-0.15] _________________
+
+nights = 14, expected = 0.15
+
+    @pytest.mark.parametrize(
+        ("nights", "expected"),
+        [(1, 0.0), (6, 0.0), (7, 0.10), (13, 0.10), (14, 0.15), (30, 0.15)],
+    )
+    def test_long_stay_discount_boundaries(nights: int, expected: float) -> None:
+>       assert long_stay_discount(nights) == expected
+E       assert 0.1 == 0.15
+E        +  where 0.1 = long_stay_discount(14)
+
+tests\unit\test_pricing.py:63: AssertionError
+_________________________ test_all_discounts_together _________________________
+
+make_request = <function build_request at 0x0000024ECAD4E4B0>
+
+    def test_all_discounts_together(make_request: RequestFactory) -> None:
+        request = make_request(
+            room=RoomType.LUX,
+            check_in=date(2027, 7, 1),
+            check_out=date(2027, 7, 15),
+            breakfast=True,
+            loyalty=LoyaltyLevel.PLATINUM,
+            promo="WELCOME10",
+        )
+    
+        quote = calculate_quote(request)
+    
+>       assert (quote.nights, quote.room_total, quote.breakfast_total, quote.total) == (
+            14,
+            542_936,
+            49_000,
+            452_831,
+        )
+E       assert (14, 574873, 49000, 477263) == (14, 542936, 49000, 452831)
+E         
+E         At index 1 diff: 574873 != 542936
+E         Use -v to get more diff
+
+tests\unit\test_pricing.py:145: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_characterization_quote.py::test_quote_matches_v1[seven-nights-discount]
+FAILED tests/test_characterization_quote.py::test_quote_matches_v1[fourteen-nights-discount]
+FAILED tests/test_characterization_quote.py::test_quote_matches_v1[everything-together]
+FAILED tests/unit/test_pricing.py::test_long_stay_discount_boundaries[7-0.1]
+FAILED tests/unit/test_pricing.py::test_long_stay_discount_boundaries[14-0.15]
+FAILED tests/unit/test_pricing.py::test_all_discounts_together - assert (14, ...
+6 failed, 143 passed in 45.62s
+pre-commit: FAILED: python -m pytest -q
+pre-commit: commit blocked, fix the problems and try again
+exit code: 1
+$ git log --oneline -1
+a0c6af9 chore: add pre-commit hook installer for ruff and pytest
+$ git restore --staged --worktree hotel_booking/pricing.py
+$ git status --short
+

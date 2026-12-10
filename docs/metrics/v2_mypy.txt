@@ -1,0 +1,3 @@
+v2 = пакет hotel_booking/ (ветка 4-ruff-types-pre-commit, коммит 517b431). Замер 2026-12-10 после рефакторинга, настройки из pyproject.toml.
+$ python -m mypy hotel_booking tests scripts
+Success: no issues found in 28 source files

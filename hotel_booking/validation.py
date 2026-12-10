@@ -41,7 +41,9 @@ def check_guest(guest: str, errors: list[str]) -> None:
         errors.append(GUEST_NAME_ERROR)
 
 
-def parse_choice[E: StrEnum](kind: type[E], value: str, message: str, errors: list[str]) -> E | None:
+def parse_choice[E: StrEnum](
+    kind: type[E], value: str, message: str, errors: list[str]
+) -> E | None:
     try:
         return kind(value)
     except ValueError:

@@ -1,5 +1,7 @@
 import pytest
 
+from tests.live_server import LiveServer
+
 GUEST = "Алия Сапарова"
 
 QUOTE_CASES = [
@@ -49,7 +51,12 @@ QUOTE_CASES = [
         id="thirty-nights-maximum",
     ),
     pytest.param(
-        {"room": "standard", "check_in": "2027-03-01", "check_out": "2027-03-03", "breakfast": "on"},
+        {
+            "room": "standard",
+            "check_in": "2027-03-01",
+            "check_out": "2027-03-03",
+            "breakfast": "on",
+        },
         {"nights": 2, "room_total": 30000, "breakfast_total": 7000, "total": 37000},
         id="breakfast",
     ),
@@ -109,12 +116,22 @@ QUOTE_CASES = [
         id="promo-lowercase-with-spaces",
     ),
     pytest.param(
-        {"room": "standard", "check_in": "2027-03-01", "check_out": "2027-03-03", "promo": "WINTER5000"},
+        {
+            "room": "standard",
+            "check_in": "2027-03-01",
+            "check_out": "2027-03-03",
+            "promo": "WINTER5000",
+        },
         {"nights": 2, "room_total": 30000, "breakfast_total": 0, "total": 25000},
         id="promo-winter5000-at-threshold",
     ),
     pytest.param(
-        {"room": "standard", "check_in": "2027-03-01", "check_out": "2027-03-02", "promo": "WINTER5000"},
+        {
+            "room": "standard",
+            "check_in": "2027-03-01",
+            "check_out": "2027-03-02",
+            "promo": "WINTER5000",
+        },
         {"nights": 1, "room_total": 15000, "breakfast_total": 0, "total": 15000},
         id="promo-winter5000-below-threshold",
     ),
@@ -192,7 +209,9 @@ VALID_FORM = {
 
 
 @pytest.mark.parametrize(("form", "expected"), QUOTE_CASES)
-def test_quote_matches_v1(quote_server, form, expected):
+def test_quote_matches_v1(
+    quote_server: LiveServer, form: dict[str, str], expected: dict[str, int]
+) -> None:
     response = quote_server.quote({"guest": GUEST, **form})
 
     assert response.status == 200
@@ -200,14 +219,16 @@ def test_quote_matches_v1(quote_server, form, expected):
 
 
 @pytest.mark.parametrize(("changes", "errors"), ERROR_CASES)
-def test_quote_rejects_invalid_form(quote_server, changes, errors):
+def test_quote_rejects_invalid_form(
+    quote_server: LiveServer, changes: dict[str, str], errors: list[str]
+) -> None:
     response = quote_server.quote({**VALID_FORM, **changes})
 
     assert response.status == 400
     assert response.json() == {"errors": errors}
 
 
-def test_quote_reports_all_errors_in_order(quote_server):
+def test_quote_reports_all_errors_in_order(quote_server: LiveServer) -> None:
     response = quote_server.quote(
         {
             "guest": "A",
@@ -232,7 +253,7 @@ def test_quote_reports_all_errors_in_order(quote_server):
     }
 
 
-def test_quote_does_not_create_booking(quote_server):
+def test_quote_does_not_create_booking(quote_server: LiveServer) -> None:
     quote_server.quote(VALID_FORM)
 
     assert quote_server.bookings() == []
