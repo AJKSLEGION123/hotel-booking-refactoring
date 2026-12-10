@@ -1,7 +1,9 @@
 from playwright.sync_api import Page, expect
 
+from tests.live_server import LiveServer
 
-def fill_booking_form(page, guest):
+
+def fill_booking_form(page: Page, guest: str) -> None:
     page.get_by_label("Имя гостя").fill(guest)
     page.get_by_label("Тип номера").select_option("comfort")
     page.get_by_label("Дата заезда").fill("2027-03-01")
@@ -11,7 +13,7 @@ def fill_booking_form(page, guest):
     page.get_by_label("Промокод").fill("WELCOME10")
 
 
-def test_guest_books_room_through_form(page: Page, live_server):
+def test_guest_books_room_through_form(page: Page, live_server: LiveServer) -> None:
     page.goto(live_server.url)
 
     fill_booking_form(page, "Алия Сапарова")
@@ -26,7 +28,7 @@ def test_guest_books_room_through_form(page: Page, live_server):
     expect(page.locator(".revenue")).to_have_text("Выручка по активным броням: 41 310 ₸")
 
 
-def test_guest_cancels_booking(page: Page, live_server):
+def test_guest_cancels_booking(page: Page, live_server: LiveServer) -> None:
     page.goto(live_server.url)
     fill_booking_form(page, "Дамир Ахметов")
     page.get_by_role("button", name="Забронировать").click()
@@ -40,7 +42,7 @@ def test_guest_cancels_booking(page: Page, live_server):
     expect(page.locator(".revenue")).to_have_text("Выручка по активным броням: 0 ₸")
 
 
-def test_form_shows_validation_errors(page: Page, live_server):
+def test_form_shows_validation_errors(page: Page, live_server: LiveServer) -> None:
     page.goto(live_server.url)
 
     page.get_by_label("Дата заезда").fill("2027-03-05")

@@ -1,5 +1,6 @@
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -23,13 +24,13 @@ V1_RECORD = {
 }
 
 
-def test_missing_file_means_no_bookings(tmp_path):
+def test_missing_file_means_no_bookings(tmp_path: Path) -> None:
     repository = JsonBookingRepository(tmp_path / "bookings.json")
 
     assert repository.load() == []
 
 
-def test_saved_bookings_are_loaded_back(tmp_path):
+def test_saved_bookings_are_loaded_back(tmp_path: Path) -> None:
     repository = JsonBookingRepository(tmp_path / "bookings.json")
     bookings = [
         Booking(id=1, request=build_request(breakfast=True), total=37_000),
@@ -41,7 +42,7 @@ def test_saved_bookings_are_loaded_back(tmp_path):
     assert repository.load() == bookings
 
 
-def test_file_written_by_v1_is_read(tmp_path):
+def test_file_written_by_v1_is_read(tmp_path: Path) -> None:
     path = tmp_path / "bookings.json"
     path.write_text(json.dumps([V1_RECORD], ensure_ascii=False), encoding="utf-8")
 
@@ -55,7 +56,7 @@ def test_file_written_by_v1_is_read(tmp_path):
     assert booking.to_record() == V1_RECORD
 
 
-def test_file_keeps_cyrillic_readable(tmp_path):
+def test_file_keeps_cyrillic_readable(tmp_path: Path) -> None:
     path = tmp_path / "bookings.json"
 
     JsonBookingRepository(path).save([Booking(id=1, request=build_request(), total=30_000)])
@@ -72,7 +73,7 @@ def test_file_keeps_cyrillic_readable(tmp_path):
         json.dumps([{**V1_RECORD, "check_in": "09.07.2027"}]),
     ],
 )
-def test_broken_file_raises_storage_error(tmp_path, content):
+def test_broken_file_raises_storage_error(tmp_path: Path, content: str) -> None:
     path = tmp_path / "bookings.json"
     path.write_text(content, encoding="utf-8")
 

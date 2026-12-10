@@ -1,5 +1,7 @@
 import pytest
 
+from tests.live_server import LiveServer
+
 GUEST = "Алия Сапарова"
 
 QUOTE_CASES = [
@@ -207,7 +209,9 @@ VALID_FORM = {
 
 
 @pytest.mark.parametrize(("form", "expected"), QUOTE_CASES)
-def test_quote_matches_v1(quote_server, form, expected):
+def test_quote_matches_v1(
+    quote_server: LiveServer, form: dict[str, str], expected: dict[str, int]
+) -> None:
     response = quote_server.quote({"guest": GUEST, **form})
 
     assert response.status == 200
@@ -215,14 +219,16 @@ def test_quote_matches_v1(quote_server, form, expected):
 
 
 @pytest.mark.parametrize(("changes", "errors"), ERROR_CASES)
-def test_quote_rejects_invalid_form(quote_server, changes, errors):
+def test_quote_rejects_invalid_form(
+    quote_server: LiveServer, changes: dict[str, str], errors: list[str]
+) -> None:
     response = quote_server.quote({**VALID_FORM, **changes})
 
     assert response.status == 400
     assert response.json() == {"errors": errors}
 
 
-def test_quote_reports_all_errors_in_order(quote_server):
+def test_quote_reports_all_errors_in_order(quote_server: LiveServer) -> None:
     response = quote_server.quote(
         {
             "guest": "A",
@@ -247,7 +253,7 @@ def test_quote_reports_all_errors_in_order(quote_server):
     }
 
 
-def test_quote_does_not_create_booking(quote_server):
+def test_quote_does_not_create_booking(quote_server: LiveServer) -> None:
     quote_server.quote(VALID_FORM)
 
     assert quote_server.bookings() == []
