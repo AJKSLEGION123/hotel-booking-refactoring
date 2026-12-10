@@ -81,7 +81,9 @@ def test_invalid_booking_shows_errors_and_saves_nothing(live_server):
 def test_lux_cannot_be_booked_twice_on_overlapping_dates(live_server):
     assert live_server.post("/book", LUX).status == 303
 
-    response = live_server.post("/book", {**LUX, "check_in": "2027-03-03", "check_out": "2027-03-05"})
+    response = live_server.post(
+        "/book", {**LUX, "check_in": "2027-03-03", "check_out": "2027-03-05"}
+    )
 
     assert response.status == 400
     assert f"<li>{NO_ROOMS}</li>" in response.text
@@ -91,7 +93,9 @@ def test_lux_cannot_be_booked_twice_on_overlapping_dates(live_server):
 def test_check_out_day_can_be_next_check_in(live_server):
     live_server.post("/book", LUX)
 
-    response = live_server.post("/book", {**LUX, "check_in": "2027-03-04", "check_out": "2027-03-06"})
+    response = live_server.post(
+        "/book", {**LUX, "check_in": "2027-03-04", "check_out": "2027-03-06"}
+    )
 
     assert response.status == 303
     assert response.location == "/?created=2"

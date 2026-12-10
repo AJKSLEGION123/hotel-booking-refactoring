@@ -83,7 +83,14 @@ def test_invalid_field_is_rejected(changes, message):
 
 
 def test_all_errors_are_collected_in_form_order():
-    form = {"guest": "", "room": "x", "check_in": "x", "check_out": "x", "loyalty": "x", "promo": "x"}
+    form = {
+        "guest": "",
+        "room": "x",
+        "check_in": "x",
+        "check_out": "x",
+        "loyalty": "x",
+        "promo": "x",
+    }
 
     with pytest.raises(ValidationError) as error:
         parse_booking_form(form)

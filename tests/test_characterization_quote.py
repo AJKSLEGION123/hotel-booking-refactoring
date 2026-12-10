@@ -49,7 +49,12 @@ QUOTE_CASES = [
         id="thirty-nights-maximum",
     ),
     pytest.param(
-        {"room": "standard", "check_in": "2027-03-01", "check_out": "2027-03-03", "breakfast": "on"},
+        {
+            "room": "standard",
+            "check_in": "2027-03-01",
+            "check_out": "2027-03-03",
+            "breakfast": "on",
+        },
         {"nights": 2, "room_total": 30000, "breakfast_total": 7000, "total": 37000},
         id="breakfast",
     ),
@@ -109,12 +114,22 @@ QUOTE_CASES = [
         id="promo-lowercase-with-spaces",
     ),
     pytest.param(
-        {"room": "standard", "check_in": "2027-03-01", "check_out": "2027-03-03", "promo": "WINTER5000"},
+        {
+            "room": "standard",
+            "check_in": "2027-03-01",
+            "check_out": "2027-03-03",
+            "promo": "WINTER5000",
+        },
         {"nights": 2, "room_total": 30000, "breakfast_total": 0, "total": 25000},
         id="promo-winter5000-at-threshold",
     ),
     pytest.param(
-        {"room": "standard", "check_in": "2027-03-01", "check_out": "2027-03-02", "promo": "WINTER5000"},
+        {
+            "room": "standard",
+            "check_in": "2027-03-01",
+            "check_out": "2027-03-02",
+            "promo": "WINTER5000",
+        },
         {"nights": 1, "room_total": 15000, "breakfast_total": 0, "total": 15000},
         id="promo-winter5000-below-threshold",
     ),

@@ -98,7 +98,9 @@ def long_stay_discount(nights: int) -> float:
 
 
 def room_total(request: BookingRequest) -> float:
-    nightly_sum = sum(night_price(request.room, night) for night in stay_nights(request.check_in, request.nights))
+    nightly_sum = sum(
+        night_price(request.room, night) for night in stay_nights(request.check_in, request.nights)
+    )
     return nightly_sum * (1 - long_stay_discount(request.nights))
 
 

@@ -11,7 +11,6 @@ from hotel_booking.service import (
     BookingService,
     NoAvailabilityError,
 )
-
 from tests.unit.fakes import InMemoryRepository, build_request
 
 LUX_STAY = build_request(room=RoomType.LUX, check_in=date(2027, 3, 1), check_out=date(2027, 3, 4))
@@ -42,7 +41,9 @@ def test_next_id_continues_after_loaded_bookings():
 
 def test_last_lux_room_cannot_be_booked_on_overlapping_dates(service):
     service.book(LUX_STAY)
-    overlapping = build_request(room=RoomType.LUX, check_in=date(2027, 3, 3), check_out=date(2027, 3, 5))
+    overlapping = build_request(
+        room=RoomType.LUX, check_in=date(2027, 3, 3), check_out=date(2027, 3, 5)
+    )
 
     with pytest.raises(NoAvailabilityError, match=NO_ROOMS_ERROR):
         service.book(overlapping)
@@ -52,7 +53,9 @@ def test_last_lux_room_cannot_be_booked_on_overlapping_dates(service):
 
 def test_check_out_day_can_be_check_in_of_next_guest(service):
     service.book(LUX_STAY)
-    next_guest = build_request(room=RoomType.LUX, check_in=date(2027, 3, 4), check_out=date(2027, 3, 6))
+    next_guest = build_request(
+        room=RoomType.LUX, check_in=date(2027, 3, 4), check_out=date(2027, 3, 6)
+    )
 
     assert service.is_available(next_guest)
     assert service.book(next_guest).id == 2

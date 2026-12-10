@@ -3,7 +3,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import Any, ClassVar
+from typing import ClassVar
 from urllib.parse import parse_qs, urlparse
 
 from hotel_booking.models import Booking
@@ -42,7 +42,7 @@ class BookingHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def send_json(self, status: HTTPStatus, payload: Any) -> None:
+    def send_json(self, status: HTTPStatus, payload: object) -> None:
         self.send_body(status, "application/json", json.dumps(payload, ensure_ascii=False))
 
     def send_page(self, status: HTTPStatus, message: str = "", errors: Sequence[str] = ()) -> None:

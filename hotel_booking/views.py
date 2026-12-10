@@ -43,7 +43,10 @@ def select_options(items: dict[str, str]) -> str:
 
 def booking_form() -> str:
     rooms = select_options(
-        {room.value: f"{title} — {format_money(NIGHTLY_RATES[room])}" for room, title in ROOM_TITLES.items()}
+        {
+            room.value: f"{title} — {format_money(NIGHTLY_RATES[room])}"
+            for room, title in ROOM_TITLES.items()
+        }
     )
     levels = select_options({level.value: title for level, title in LOYALTY_TITLES.items()})
     breakfast = f"Завтрак ({format_money(BREAKFAST_PRICE_PER_NIGHT)} за ночь)"
@@ -88,7 +91,9 @@ def booking_row(booking: Booking) -> str:
         STATUS_TITLES[booking.status],
         cancel_button(booking),
     )
-    return f'<tr id="booking-{booking.id}">' + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>"
+    return (
+        f'<tr id="booking-{booking.id}">' + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>"
+    )
 
 
 def bookings_table(bookings: Sequence[Booking]) -> str:
