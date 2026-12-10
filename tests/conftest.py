@@ -17,7 +17,7 @@ START_TIMEOUT = 15
 
 
 def server_command(port, data_file):
-    return [sys.executable, str(ROOT / "app.py"), str(port)]
+    return [sys.executable, "-m", "hotel_booking", "--port", str(port), "--data", str(data_file)]
 
 
 def free_port():
