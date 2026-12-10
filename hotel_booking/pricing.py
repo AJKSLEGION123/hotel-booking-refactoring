@@ -17,8 +17,8 @@ from hotel_booking.models import BookingRequest, PriceQuote
 
 
 class PromoStrategy:
-    def adjust_breakfast(self, breakfast_total: int) -> int:
-        return breakfast_total
+    def adjust_breakfast(self, amount: int) -> int:
+        return amount
 
     def apply(self, total: float) -> float:
         return total
@@ -44,7 +44,7 @@ class FixedDiscountPromo(PromoStrategy):
 
 
 class FreeBreakfastPromo(PromoStrategy):
-    def adjust_breakfast(self, breakfast_total: int) -> int:
+    def adjust_breakfast(self, amount: int) -> int:
         return 0
 
 
