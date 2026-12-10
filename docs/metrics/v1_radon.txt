@@ -1,0 +1,22 @@
+v1 = тег v1 (коммит 159f055), app.py. Замер 2026-12-10 до начала рефакторинга, настройки Ruff/Pylint те же, что в итоговом pyproject.toml.
+$ python -m radon cc -s -a app.py
+app.py
+    F 124:0 make_booking - E (38)
+    F 49:0 quote - E (32)
+    M 289:4 Handler.do_GET - B (9)
+    M 312:4 Handler.do_POST - B (9)
+    F 215:0 render_page - B (8)
+    C 266:0 Handler - A (5)
+    F 21:0 load_bookings - A (4)
+    F 16:0 log_event - A (1)
+    F 35:0 save_bookings - A (1)
+    F 41:0 money - A (1)
+    F 45:0 get - A (1)
+    M 267:4 Handler.send_html - A (1)
+    M 275:4 Handler.send_json - A (1)
+    M 283:4 Handler.redirect - A (1)
+
+14 blocks (classes, functions, methods) analyzed.
+Average complexity: B (8.0)
+$ python -m radon mi -s app.py
+app.py - C (6.26)
