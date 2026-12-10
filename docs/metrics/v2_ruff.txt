@@ -1,0 +1,9 @@
+v2 = пакет hotel_booking/ (ветка 4-ruff-types-pre-commit, коммит 517b431). Замер 2026-12-10 после рефакторинга, настройки из pyproject.toml.
+$ python -m ruff check hotel_booking
+All checks passed!
+$ python -m ruff check .
+All checks passed!
+$ python -m ruff check . --statistics
+(пустой вывод: замечаний нет)
+$ python -m ruff format --check .
+28 files already formatted

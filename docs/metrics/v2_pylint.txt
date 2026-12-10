@@ -1,0 +1,6 @@
+v2 = пакет hotel_booking/ (ветка 4-ruff-types-pre-commit, коммит 517b431). Замер 2026-12-10 после рефакторинга, настройки из pyproject.toml.
+$ python -m pylint hotel_booking scripts
+
+------------------------------------
+Your code has been rated at 10.00/10
+
