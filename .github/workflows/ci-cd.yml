@@ -1,0 +1,162 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  quality:
+    name: "CI: линтер, форматирование, типы"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v4
+
+      - name: Установить Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Установить инструменты
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Ruff check
+        run: python -m ruff check . --output-format=github
+
+      - name: Ruff format --check
+        run: python -m ruff format --check .
+
+      - name: mypy --strict
+        run: python -m mypy hotel_booking tests scripts
+
+      - name: Pylint
+        run: python -m pylint hotel_booking scripts
+
+      - name: Сложность radon
+        run: python -m radon cc -s -a hotel_booking
+
+  tests:
+    name: "CI: тесты pytest и Playwright"
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v4
+
+      - name: Установить Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Установить зависимости
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Установить Chromium для Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Запустить тесты
+        run: python -m pytest -q --junitxml=test-results/junit.xml
+
+      - name: Сохранить отчёт тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-report
+          path: test-results/junit.xml
+
+  docker:
+    name: "CD: Docker-образ"
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v4
+
+      - name: Собрать образ
+        run: >
+          docker build
+          --label org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          -t hotel-booking:ci .
+
+      - name: Проверить запущенный контейнер
+        run: |
+          docker run -d --name hotel -p 8000:8000 hotel-booking:ci
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/api/bookings; then
+              echo
+              echo "Контейнер отвечает"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs hotel
+          exit 1
+
+      - name: Войти в GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Опубликовать образ
+        if: github.event_name == 'push'
+        run: |
+          image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          tags="${image}:sha-${GITHUB_SHA::7}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tags="${tags} ${image}:${GITHUB_REF_NAME#v}"
+          else
+            tags="${tags} ${image}:latest"
+          fi
+          for tag in ${tags}; do
+            docker tag hotel-booking:ci "${tag}"
+            docker push "${tag}"
+          done
+
+  release:
+    name: "CD: GitHub Release"
+    needs: docker
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v4
+
+      - name: Собрать архив исходников
+        run: >
+          git archive --format=zip
+          --prefix="hotel-booking-${GITHUB_REF_NAME}/"
+          -o "hotel-booking-${GITHUB_REF_NAME}.zip" "${GITHUB_REF_NAME}"
+
+      - name: Создать релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${GITHUB_REF_NAME}" "hotel-booking-${GITHUB_REF_NAME}.zip"
+          --title "${GITHUB_REF_NAME}" --generate-notes
