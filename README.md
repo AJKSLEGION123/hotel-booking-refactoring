@@ -60,6 +60,8 @@ hotel_booking/
 ├── views.py        HTML-страница, экранирование ввода
 └── web.py          тонкий HTTP-слой: маршруты через словарь
 scripts/install_hooks.py   установка pre-commit хука
+.github/workflows/ci-cd.yml   CI/CD в GitHub Actions
+Dockerfile                 образ сервиса для запуска в контейнере
 tests/                     характеризационные, E2E и модульные тесты
 docs/metrics/              сырые выводы Ruff, Pylint, radon, mypy для v1 и v2
 docs/quality_gate_demo.txt настоящий вывод хука, который блокирует грязные коммиты
@@ -85,6 +87,13 @@ python -m hotel_booking --port 8080 --data data/bookings.json
 ```
 
 После запуска страница открывается по адресу http://127.0.0.1:8000.
+
+В Docker (образ собирается из `Dockerfile`, брони хранятся в томе `/data`):
+
+```bash
+docker build -t hotel-booking .
+docker run -d -p 8000:8000 -v hotel-data:/data hotel-booking
+```
 
 ## Тесты
 
@@ -133,6 +142,29 @@ git restore --staged --worktree hotel_booking/pricing.py
 
 Настоящий вывод трёх заблокированных коммитов (лишний импорт, плохое форматирование, сломанная граница скидки) — в [`docs/quality_gate_demo.txt`](docs/quality_gate_demo.txt).
 
+## CI/CD: GitHub Actions
+
+Хук pre-commit работает только на компьютере, где его поставили, и обходится через `git commit --no-verify`.
+Поэтому те же проверки повторяются на стороне GitHub в [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml).
+Workflow запускается на каждый push и Pull Request в `main`, на теги `v*` и вручную (`workflow_dispatch`).
+
+| Job | Что делает | Когда |
+|---|---|---|
+| `quality` (CI) | `ruff check`, `ruff format --check`, `mypy --strict`, `pylint`, отчёт сложности `radon` | всегда |
+| `tests` (CI) | все 149 тестов pytest, включая E2E на Playwright в Chromium; отчёт JUnit сохраняется как артефакт | после `quality` |
+| `docker` (CD) | собирает образ из `Dockerfile`, запускает контейнер и проверяет `GET /api/bookings` → 200; при push публикует образ в GitHub Container Registry (`ghcr.io/ajkslegion123/hotel-booking-refactoring`, теги `latest` и `sha-…`) | после `tests` |
+| `release` (CD) | по тегу `vX.Y.Z` создаёт GitHub Release с архивом исходников и списком изменений | после `docker`, только для тега |
+
+Каждый следующий job стартует только после успешного предыдущего (`needs`), поэтому образ не соберётся из кода, который не прошёл линтер или тесты.
+В Pull Request образ собирается и проверяется, но не публикуется. Права токена минимальные: по умолчанию только чтение,
+`packages: write` есть только у job `docker`, `contents: write` — только у `release`.
+
+Образ: `python:3.12-slim`, внутрь копируется только пакет `hotel_booking` (тесты и документация отсекаются `.dockerignore`),
+сервис работает не от root, а от пользователя `hotel`, у контейнера есть `HEALTHCHECK`.
+
+Все шаги workflow проверены локально на Python 3.12: `actionlint` без замечаний, `ruff` и `mypy` — 0 ошибок,
+Pylint 10.00/10, 149 тестов прошли, образ собирается (177 МБ), контейнер отвечает на `/api/bookings`, бронь создаётся через форму и сохраняется в томе после перезапуска.
+
 ## Метрики «Было (v1) / Стало (v2)»
 
 Обе версии измерены одними и теми же настройками из `pyproject.toml`. v1 измерена до начала рефакторинга (PR #5), сырые выводы — в [`docs/metrics/`](docs/metrics).
@@ -159,5 +191,6 @@ git restore --staged --worktree hotel_booking/pricing.py
 | [#2 Разбить God-файл app.py](https://github.com/AJKSLEGION123/hotel-booking-refactoring/issues/2) | `2-decompose-god-module` | [#6](https://github.com/AJKSLEGION123/hotel-booking-refactoring/pull/6) |
 | [#3 Модульные тесты pytest](https://github.com/AJKSLEGION123/hotel-booking-refactoring/issues/3) | `3-unit-tests` | [#7](https://github.com/AJKSLEGION123/hotel-booking-refactoring/pull/7) |
 | [#4 Ruff, типы, pre-commit хук, метрики](https://github.com/AJKSLEGION123/hotel-booking-refactoring/issues/4) | `4-ruff-types-pre-commit` | [#8](https://github.com/AJKSLEGION123/hotel-booking-refactoring/pull/8) |
+| [#9 CI/CD: GitHub Actions, Docker-образ и релиз](https://github.com/AJKSLEGION123/hotel-booking-refactoring/issues/9) | `9-ci-cd` | [#10](https://github.com/AJKSLEGION123/hotel-booking-refactoring/pull/10) |
 
 Каждая задача сделана в своей ветке несколькими коммитами и влита в `main` через Pull Request с merge-коммитом.
